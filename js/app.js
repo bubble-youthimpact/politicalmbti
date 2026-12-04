@@ -145,7 +145,7 @@ function compute(r) {
 }
 
 /* ---------- router: clean paths on a normal web host, #name inside the Claude artifact ---------- */
-const APP_SRC = (document.querySelector('script[src$="js/app.js"]') || {}).src;
+const APP_SRC = (document.querySelector('script[src*="js/app.js"]') || {}).src;
 const PATH_MODE = !!APP_SRC && /^https?:$/.test(location.protocol);
 const BASE = PATH_MODE ? new URL("../", APP_SRC).pathname : "";
 const RESERVED = new Set(["main"]);
