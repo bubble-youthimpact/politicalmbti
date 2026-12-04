@@ -35,8 +35,10 @@ capsReady.then(async () => {
 const TEMP = t => t[1] === "N" ? (t[2] === "T" ? "NT" : "NF") : (t[3] === "J" ? "SJ" : "SP");
 const PAL = {NT:["#163a5f","#3cc0bb"], NF:["#0b6b6d","#7fe3d4"], SJ:["#1f4f82","#9cc9e8"], SP:["#2f5d73","#86d6cb"]};
 const hash = s => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+const ASSET_BASE = (() => { const s = document.querySelector('script[src*="js/app.js"]'); return s ? new URL("../", s.src).href : ""; })();
+const photoSrc = id => /^data:/.test(PHOTOS[id]) ? PHOTOS[id] : ASSET_BASE + PHOTOS[id];
 function portrait(l) {
-  if (PHOTOS[l.id]) return `<img class="pimg" src="${PHOTOS[l.id]}" alt="Photo of ${esc(l.name)}" decoding="async">`;
+  if (PHOTOS[l.id]) return `<img class="pimg" src="${photoSrc(l.id)}" alt="Photo of ${esc(l.name)}" decoding="async">`;
   const [bg, fg] = PAL[TEMP(l.type)], h = hash(l.id);
   const words = l.name.replace(/\./g, "").split(/\s+/).filter(w => /^\p{Lu}/u.test(w));
   const ini = (words[0][0] + (words.length > 1 ? words[words.length - 1][0] : "")).toUpperCase();
