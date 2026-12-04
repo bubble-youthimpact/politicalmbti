@@ -44,7 +44,7 @@ p{margin:0 0 16px}a{color:var(--teal)}
 .mnav.open{opacity:1;transform:none;visibility:visible}
 .mnav a{display:flex;justify-content:space-between;align-items:center;color:var(--ink);text-decoration:none;font:700 21px 'Plus Jakarta Sans',sans-serif;padding:18px 4px;border-bottom:1px solid var(--line)}
 .mnav a::after{content:"›";color:var(--teal);font-size:24px}
-.mnav a.btn{justify-content:center;border:0;width:100%;margin-top:32px;font:600 17px 'Plus Jakarta Sans',sans-serif}.mnav a.btn::after{content:none}
+.mnav a.btn{justify-content:center;border:0;color:var(--on-teal);width:100%;margin-top:32px;font:600 17px 'Plus Jakarta Sans',sans-serif}.mnav a.btn::after{content:none}
 .hd .wrap>.btn{white-space:nowrap;flex:none}
 @media(max-width:1099px){.nav,.hd .wrap>.btn{display:none}.hd .mbtn{display:flex}}
 @media(min-width:1100px){.mnav{display:none}}
@@ -254,3 +254,8 @@ dialog img{width:100%;height:auto;border-radius:12px}
 .rtools{gap:12px}.res-hero .rtools label{margin-bottom:12px;line-height:1.2}.rlink{display:block;line-height:1.2}
 .lcard{--p:clamp(20px,2.4vw,28px);padding:var(--p);overflow:hidden}
 .lthumb{margin:calc(-1 * var(--p)) calc(-1 * var(--p)) 12px;border-radius:0;aspect-ratio:4/3}
+.qhead>span{flex:1 1 auto;min-width:0;line-height:1.4}.qcard .qhead .skip{flex:none;white-space:nowrap}
+@media(max-width:520px){.qnav .btn{padding-inline:12px;white-space:nowrap}}
+@media(max-width:520px){.qnav #qback{flex:0 0 auto;padding-inline:20px}}
+.mnav a.btn.btn-p,.mnav a.btn.btn-p:hover,.mnav a.btn.btn-p:active,.mnav a.btn.btn-p:focus,.mnav a.btn.btn-p:visited{background:var(--teal)!important;color:var(--on-teal)!important;font-weight:700}
+.mnav a.btn.btn-p:active{filter:brightness(.92)}
