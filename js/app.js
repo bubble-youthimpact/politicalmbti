@@ -154,7 +154,7 @@ function route(silent) {
   const sect = h.startsWith("leader-") ? "politicians" : (h.startsWith("issue-") && h !== "issue-check") ? "issues" : h;
   $$(".nav a").forEach(a => a.setAttribute("aria-current", a.getAttribute("href") === "#" + sect ? "page" : "false"));
   if (h === "home" || h === "how") {
-    home.hidden = false; view.hidden = true; document.title = "Political MBTI";
+    home.hidden = false; view.hidden = true; document.title = "Political MBTI · What kind of political leader are you?";
     renderResume();
     if (h === "how") $("#how-anchor").scrollIntoView({behavior: silent ? "auto" : "smooth"}); else if (!silent) scrollTo(0, 0);
     lastRoute = h; return;
