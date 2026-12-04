@@ -28,7 +28,7 @@ const capsReady = (async () => {
 })();
 capsReady.then(async () => {
   await Shares.load();
-  if (location.hash === "#results" && $("#shareSec") && R) drawShareSec(compute(R));
+  if (curRoute() === "results" && $("#shareSec") && R) drawShareSec(compute(R));
 });
 
 /* ---------- illustrations ---------- */
@@ -109,15 +109,15 @@ function photoCredit(l) {
 })();
 
 /* ---------- quiz state ---------- */
-let S = store.get("progress", null);   // in-progress quiz
-let R = store.get("result", null);     // last completed result
-const saveS = () => S ? store.set("progress", S) : store.del("progress");
-const saveR = () => R ? store.set("result", R) : store.del("result");
+let S = store.get("progress2", null);   // in-progress quiz
+let R = store.get("result2", null);     // last completed result
+const saveS = () => S ? store.set("progress2", S) : store.del("progress2");
+const saveR = () => R ? store.set("result2", R) : store.del("result2");
 const steps = st => st.route === "known" ? LQ : [...PQ, ...LQ];
 
 function startQuiz(routeName, known) {
   S = {sid: rid(12), route: routeName, known: known || null, ans: {}, idx: 0, t: Date.now()};
-  saveS(); location.hash = "quiz";
+  saveS(); navTo("quiz");
 }
 
 /* ---------- scoring ---------- */
@@ -144,15 +144,46 @@ function compute(r) {
   return {dims, type, pAns, lAns, answered, totalQ, skipped, ranked, top: ranked.slice(0, 3)};
 }
 
-/* ---------- router ---------- */
+/* ---------- router: clean paths on a normal web host, #name inside the Claude artifact ---------- */
+const APP_SRC = (document.querySelector('script[src$="js/app.js"]') || {}).src;
+const PATH_MODE = !!APP_SRC && /^https?:$/.test(location.protocol);
+const BASE = PATH_MODE ? new URL("../", APP_SRC).pathname : "";
+const RESERVED = new Set(["main"]);
+function curRoute() {
+  if (!PATH_MODE) return decodeURIComponent(location.hash.slice(1)) || "home";
+  const p = decodeURIComponent(location.pathname.startsWith(BASE) ? location.pathname.slice(BASE.length) : "").replace(/\/+$/, "");
+  return p || "home";
+}
+const routeUrl = name => PATH_MODE ? BASE + (name === "home" ? "" : name) : "#" + name;
+function navTo(name, replace) {
+  if (!PATH_MODE) { if (replace) location.replace("#" + name); else location.hash = name; return; }
+  if (curRoute() === name && !replace) { route(false); return; }
+  history[replace ? "replaceState" : "pushState"](null, "", routeUrl(name)); route(false);
+}
+function linkify(rootEl) {
+  if (!PATH_MODE) return;
+  const list = [...rootEl.querySelectorAll('a[href^="#"]')]; if (rootEl.matches && rootEl.matches('a[href^="#"]')) list.push(rootEl);
+  list.forEach(x => { const n = x.getAttribute("href").slice(1); if (!n || RESERVED.has(n)) return; x.dataset.r = n; x.setAttribute("href", routeUrl(n)); });
+}
+if (PATH_MODE) {
+  if (location.hash.length > 1 && !RESERVED.has(location.hash.slice(1))) history.replaceState(null, "", routeUrl(decodeURIComponent(location.hash.slice(1))));
+  linkify(document.body);
+  new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => n.nodeType === 1 && linkify(n)))).observe(document.body, {childList: true, subtree: true});
+  document.addEventListener("click", e => {
+    const x = e.target.closest("a[data-r]"); if (!x || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault(); navTo(x.dataset.r);
+  });
+  addEventListener("popstate", () => route(false));
+}
+
 const view = $("#view"), home = $('[data-view="home"]');
 const TITLES = {start:"Start", quiz:"Quiz", results:"Your result", "issue-check":"Issue check", politicians:"Politicians", issues:"Issue library", workshop:"Workshop kit", about:"About & methodology"};
 let lastRoute = "home";
 function route(silent) {
-  const h = decodeURIComponent(location.hash.slice(1)) || "home";
+  const h = curRoute();
   menu(false);
   const sect = h.startsWith("leader-") ? "politicians" : (h.startsWith("issue-") && h !== "issue-check") ? "issues" : h;
-  $$(".nav a").forEach(a => a.setAttribute("aria-current", a.getAttribute("href") === "#" + sect ? "page" : "false"));
+  $$(".nav a").forEach(a => a.setAttribute("aria-current", (a.dataset.r || a.getAttribute("href").slice(1)) === sect ? "page" : "false"));
   if (h === "home" || h === "how") {
     home.hidden = false; view.hidden = true; document.title = "Political MBTI · What kind of political leader are you?";
     renderResume();
@@ -173,7 +204,7 @@ function route(silent) {
   if (!keepScroll) scrollTo(0, 0);
   lastRoute = h;
 }
-addEventListener("hashchange", () => route(false));
+if (!PATH_MODE) addEventListener("hashchange", () => route(false));
 
 /* ---------- day / night mode (starts in day mode) ---------- */
 const root = document.documentElement;
@@ -229,7 +260,7 @@ function vStart() {
 
 /* ---------- QUIZ ---------- */
 function vQuiz() {
-  if (!S) { location.replace("#start"); return; }
+  if (!S) { navTo("start", true); return; }
   view.innerHTML = `<div class="wrap qwrap"><div class="qtop"><span id="qsec" class="chip"></span><span id="qcount" class="mute"></span></div>
     <div class="bar" role="progressbar" aria-label="Quiz progress" aria-valuemin="0" aria-valuemax="100" id="qbar"><b></b></div>
     <div class="card qcard"><div class="qhead"><span class="mute small" id="qlab"></span><button class="skip" id="qskip">Skip <span aria-hidden="true">→</span></button></div><div class="qbody" id="qbody"></div>
@@ -250,7 +281,7 @@ function drawQ(dir) {
   const opts = isL ? q.o : [q.a, q.b];
   const body = $("#qbody");
   const paint = () => {
-    $("#qlab").textContent = isL ? `Leadership question ${i - pn + 1} of 3` : `Scenario ${i + 1} of 12`;
+    $("#qlab").textContent = isL ? `Leadership question ${i - pn + 1} of 3 · ${q.h}` : `Scenario ${i + 1} of 12`;
     body.innerHTML = `<h2 id="qh">${esc(q.q)}</h2><div class="opts" role="radiogroup" aria-labelledby="qh">${opts.map((o, k) => `<button class="opt" role="radio" aria-checked="${S.ans[q.id] === "abc"[k]}" data-v="${"abc"[k]}"><span class="k">${"ABC"[k]}</span><span>${esc(o)}</span></button>`).join("")}</div>`;
     $$(".opt", body).forEach(b => b.onclick = () => pickOpt(b.dataset.v));
     body.className = "qbody";
@@ -269,7 +300,7 @@ function pickOpt(v) {
 function go(d, skipped) {
   clearTimeout(pickOpt.t);
   const list = steps(S);
-  if (d < 0 && S.idx === 0) { location.hash = "start"; return; }
+  if (d < 0 && S.idx === 0) { navTo("start"); return; }
   if (d > 0 && !skipped && !S.ans[list[S.idx].id]) return;
   if (d > 0 && S.idx === list.length - 1) return finish();
   S.idx += d; saveS();
@@ -279,11 +310,11 @@ function go(d, skipped) {
 function finish() {
   const list = steps(S);
   R = {sid: S.sid, route: S.route, known: S.known, ans: S.ans, issues: {}, iidx: 0, issueDone: false, at: Date.now()};
-  S = null; saveS(); saveR(); location.hash = "results";
+  S = null; saveS(); saveR(); navTo("results");
 }
 addEventListener("keydown", e => {
   if (e.target.closest("input,textarea,select") || e.metaKey || e.ctrlKey || e.altKey) return;
-  const h = location.hash.slice(1);
+  const h = curRoute();
   if (h === "quiz" && S) {
     const map = {"1":"a","2":"b","3":"c",a:"a",b:"b",c:"c"}; const v = map[e.key.toLowerCase()];
     const q = steps(S)[S.idx]; const max = LQ.includes(q) ? 3 : 2;
@@ -311,7 +342,7 @@ function whyList(c, t) {
   if (c.pAns.length) out.push(c.dims[0].self ? `Your self-reported type matched ${t.pm} of 4 of ${esc(l.name)}’s letters.` : `${t.pm} of your ${c.pAns.length} personality answers point the same way as ${esc(l.name)}’s style profile.`);
   c.lAns.forEach(x => {
     const theirs = x.q.tag["abc".indexOf(l.lead[x.i])];
-    out.push(l.lead[x.i] === x.v ? `Like ${esc(l.name)}, you chose: “${esc(x.q.o["abc".indexOf(x.v)])}”.` : `You differ: you chose “${esc(x.q.o["abc".indexOf(x.v)])}”, while ${esc(l.name)} is remembered for ${esc(theirs)}.`);
+    out.push(l.lead[x.i] === x.v ? `Like ${esc(l.name)}, you chose: “${esc(x.q.o["abc".indexOf(x.v)].replace(/\.$/, ""))}”.` : `You differ: you chose “${esc(x.q.o["abc".indexOf(x.v)].replace(/\.$/, ""))}”, while ${esc(l.name)} is remembered for ${esc(theirs)}.`);
   });
   if (!c.lAns.length) out.push("You skipped all three leadership questions, so the match among leaders of your type is less certain.");
   return out;
@@ -376,7 +407,7 @@ function drawIssueSec(c) {
   <p class="mute small" style="margin-bottom:20px">Simplified from each leader’s record; issues with no clear record are left out. <a href="#issue-check">Edit answers</a></p>${blocks}`;
 }
 function vIssueCheck() {
-  if (!R) { location.replace("#start"); return; }
+  if (!R) { navTo("start", true); return; }
   if (R.iidx >= ISSUES.length) R.iidx = 0;
   view.innerHTML = `<div class="wrap qwrap"><div class="qtop"><span class="chip">Issue check · optional</span><span id="qcount" class="mute"></span></div>
     <div class="bar" role="progressbar" aria-label="Issue check progress" id="qbar"><b></b></div>
@@ -412,9 +443,9 @@ function pickIssue(v) {
 }
 function igo(d, skipped) {
   clearTimeout(pickIssue.t);
-  if (d < 0 && R.iidx === 0) { location.hash = "results"; return; }
+  if (d < 0 && R.iidx === 0) { navTo("results"); return; }
   if (d > 0 && !skipped && (R.issues[ISSUES[R.iidx].k] ?? null) === null) return;
-  if (d > 0 && R.iidx === ISSUES.length - 1) { R.issueDone = true; R.iidx = 0; saveR(); location.hash = "results"; setTimeout(() => { const s = $("#issueSec"); if (s) s.scrollIntoView({behavior: "smooth"}); }, 80); return; }
+  if (d > 0 && R.iidx === ISSUES.length - 1) { R.issueDone = true; R.iidx = 0; saveR(); navTo("results"); setTimeout(() => { const s = $("#issueSec"); if (s) s.scrollIntoView({behavior: "smooth"}); }, 80); return; }
   R.iidx += d; saveR(); drawI(d);
 }
 
@@ -451,7 +482,7 @@ function decodeStatic(code) {
   return p;
 }
 const SITE = "https://claude.ai/artifact/HBaSX7sgQwyqeVthjicygp";
-const baseUrl = () => /^https?:$/.test(location.protocol) && !/claude/.test(location.hostname) ? location.href.split("#")[0] : SITE;
+const shareUrl = name => PATH_MODE ? location.origin + routeUrl(name) : (/^https?:$/.test(location.protocol) && !/claude/.test(location.hostname) ? location.href.split("#")[0] : SITE) + "#" + name;
 function prefBoxes(prefs, idp) {
   return `<div class="pills" id="${idp}" role="group" aria-label="Traits to share">${DIMS.map(d => `<label class="pill"><input type="checkbox" data-k="${d.k}" ${prefs[d.k] ? "checked" : ""}><span>${d.a} / ${d.b}</span></label>`).join("")}<label class="pill"><input type="checkbox" data-k="match" ${prefs.match ? "checked" : ""}><span>Top match</span></label></div>`;
 }
@@ -472,9 +503,9 @@ function drawShareSec(c) {
     const p = payloadFrom(c, pr);
     let url;
     if (live) {
-      try { const id = await Shares.create(p); url = baseUrl() + "#s-" + id; drawLinks(); }
-      catch (e) { toast("Couldn’t save the link here — copying a snapshot link instead"); url = baseUrl() + "#" + encodeStatic(p); }
-    } else url = baseUrl() + "#" + encodeStatic(p);
+      try { const id = await Shares.create(p); url = shareUrl("s-" + id); drawLinks(); }
+      catch (e) { toast("Couldn’t save the link here — copying a snapshot link instead"); url = shareUrl(encodeStatic(p)); }
+    } else url = shareUrl(encodeStatic(p));
     $("#linkOut").innerHTML = `<div class="linkbox" style="margin-top:16px"><input type="text" readonly value="${esc(url)}" aria-label="Share link" id="lnk"><button class="btn btn-p btn-s" id="cpy">Copy</button></div>`;
     $("#cpy").onclick = () => copy(url, $("#lnk")); copy(url, $("#lnk"));
   };
@@ -484,7 +515,7 @@ function drawLinks() {
   const ul = $("#myLinks"); if (!ul) return;
   const ids = Shares.mine.ids.slice().reverse();
   ul.innerHTML = ids.length ? ids.map(id => { const p = Shares.mine.cards[id] || {}; const what = [...DIMS.filter(d => p.d && p.d[d.k]).map(d => d.a + "/" + d.b), p.m ? "top match" : ""].filter(Boolean).join(", "); return `<li><span><code>#s-${esc(id)}</code><br><span class="small mute">Shares ${esc(what)} · ${p.t ? fmtDate(p.t) : ""}</span></span><span class="row"><button class="btn btn-g btn-s" data-c="${esc(id)}">Copy</button><button class="btn btn-g btn-s" data-r="${esc(id)}">Revoke</button></span></li>`; }).join("") : `<li class="mute small">No active links yet.</li>`;
-  $$("[data-c]", ul).forEach(b => b.onclick = () => copy(baseUrl() + "#s-" + b.dataset.c));
+  $$("[data-c]", ul).forEach(b => b.onclick = () => copy(shareUrl("s-" + b.dataset.c)));
   $$("[data-r]", ul).forEach(b => b.onclick = async () => { try { await Shares.revoke(b.dataset.r); drawLinks(); toast("Link revoked"); } catch (e) { toast("Couldn’t revoke — try again"); } });
 }
 async function copy(text, input) {
@@ -654,7 +685,7 @@ function vAbout() {
   view.innerHTML = `<div class="wrap"><div><div class="ph"><h1>About &amp; methodology</h1><p>Political MBTI is a non-commercial civic-education project. It uses a familiar personality framework as a door into political history, then asks students to look at evidence.</p></div>
   <div class="card"><h2>How scoring works</h2>
     <p><b>Your type.</b> 12 scenario questions, 3 for each dimension (E/I, S/N, T/F, J/P). Each answer leans one way; the side with more answers gives your letter. A tie (only possible after skips) defaults to the first letter and is flagged.</p>
-    <p><b>Your match.</b> Every leader has a type and a leadership profile (crisis response, priority legacy, pace of change). For each leader we count how many of your answers align: a personality answer aligns if it points to a letter in the leader’s type; a leadership answer aligns if it matches the leader’s profile.</p>
+    <p><b>Your match.</b> Every leader has a type and a leadership profile (development priorities, what makes government effective, and crisis response). For each leader we count how many of your answers align: a personality answer aligns if it points to a letter in the leader’s type; a leadership answer aligns if it matches the leader’s profile.</p>
     <p class="note"><b>Score = matching answers ÷ answers you gave.</b> Example: 10 of 12 personality answers + 3 of 3 leadership answers = 13 ÷ 15 = 87%.</p>
     <p><b>“I know my MBTI”.</b> Your 4 letters count as 4 answers, plus the 3 leadership answers (7 in total).</p>
     <p style="margin:0"><b>Skips</b> are left out of the calculation, and your result shows a lower-coverage note.</p></div>
