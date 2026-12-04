@@ -109,10 +109,10 @@ function photoCredit(l) {
 })();
 
 /* ---------- quiz state ---------- */
-let S = store.get("progress2", null);   // in-progress quiz
-let R = store.get("result2", null);     // last completed result
-const saveS = () => S ? store.set("progress2", S) : store.del("progress2");
-const saveR = () => R ? store.set("result2", R) : store.del("result2");
+let S = store.get("progress4", null);   // in-progress quiz
+let R = store.get("result4", null);     // last completed result
+const saveS = () => S ? store.set("progress4", S) : store.del("progress4");
+const saveR = () => R ? store.set("result4", R) : store.del("result4");
 const steps = st => st.route === "known" ? LQ : [...PQ, ...LQ];
 
 function startQuiz(routeName, known) {
@@ -154,7 +154,7 @@ function curRoute() {
   const p = decodeURIComponent(location.pathname.startsWith(BASE) ? location.pathname.slice(BASE.length) : "").replace(/\/+$/, "");
   return p || "home";
 }
-const routeUrl = name => PATH_MODE ? BASE + (name === "home" ? "" : name) : "#" + name;
+const routeUrl = name => PATH_MODE ? BASE + (name === "home" ? "" : name + "/") : "#" + name;
 function navTo(name, replace) {
   if (!PATH_MODE) { if (replace) location.replace("#" + name); else location.hash = name; return; }
   if (curRoute() === name && !replace) { route(false); return; }
@@ -170,6 +170,8 @@ if (PATH_MODE) {
   linkify(document.body);
   new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => n.nodeType === 1 && linkify(n)))).observe(document.body, {childList: true, subtree: true});
   document.addEventListener("click", e => {
+    const sk = e.target.closest('a[href="#main"]');
+    if (sk) { e.preventDefault(); const mn = $("#main"); mn.setAttribute("tabindex", "-1"); mn.focus(); return; }
     const x = e.target.closest("a[data-r]"); if (!x || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault(); navTo(x.dataset.r);
   });
@@ -242,12 +244,12 @@ function vStart() {
   const n = S ? steps(S).length : 0;
   view.innerHTML = `<div class="wrap">
     ${S ? `<div class="card" style="margin-bottom:32px;display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between"><div><b>Pick up where you left off?</b><div class="mute small">Question ${Math.min(S.idx + 1, n)} of ${n} · progress saved on this device</div></div><div class="row"><a class="btn btn-p btn-s" href="#quiz">Resume</a><button class="btn btn-g btn-s" id="discard">Start over</button></div></div>` : ""}
-    <div class="ph"><h1>How would you like to begin?</h1><p>Both routes end at the same place: three leadership questions and your historical match. You can change your type later on the results page.</p></div>
+    <div class="ph"><h1>How would you like to begin?</h1><p>Both routes end at the same place: 10 leadership questions and your historical match. You can change your type later on the results page.</p></div>
     <div class="routes">
-      <div class="card route"><span class="tag">A</span><h3>I already know my MBTI</h3><p class="mute">Pick your type to skip the personality questions. You’ll answer 3 leadership questions.</p>
+      <div class="card route"><span class="tag">A</span><h3>I already know my MBTI</h3><p class="mute">Pick your type to skip the personality questions. You’ll answer 10 leadership questions.</p>
         <div class="tgrid" role="group" aria-label="Choose your type">${Object.keys(TYPES).sort().map(t => `<button type="button" data-t="${t}" aria-pressed="false">${t}</button>`).join("")}</div>
         <button class="btn btn-p go" id="goKnown" disabled><span id="pk">Choose a type above</span></button></div>
-      <div class="card route"><span class="tag">B</span><h3>Help me find my type</h3><p class="mute">Answer 12 quick scenario questions about running a government, then 3 leadership questions. About 3–5 minutes.</p>
+      <div class="card route"><span class="tag">B</span><h3>Help me find my type</h3><p class="mute">Answer 12 quick personality questions, then 10 leadership questions. About 5 minutes.</p>
         <ul class="blist mute"><li>One question per screen</li><li>Progress saved if you leave</li><li>Answers stay on your device</li></ul>
         <button class="btn btn-p go" id="goFull">Start personality questions</button></div>
     </div>
@@ -281,7 +283,7 @@ function drawQ(dir) {
   const opts = isL ? q.o : [q.a, q.b];
   const body = $("#qbody");
   const paint = () => {
-    $("#qlab").textContent = isL ? `Leadership question ${i - pn + 1} of 3 · ${q.h}` : `Scenario ${i + 1} of 12`;
+    $("#qlab").textContent = isL ? `Leadership question ${i - pn + 1} of ${LQ.length} · ${q.h}` : `Personality question ${i + 1} of 12`;
     body.innerHTML = `<h2 id="qh">${esc(q.q)}</h2><div class="opts" role="radiogroup" aria-labelledby="qh">${opts.map((o, k) => `<button class="opt" role="radio" aria-checked="${S.ans[q.id] === "abc"[k]}" data-v="${"abc"[k]}"><span class="k">${"ABC"[k]}</span><span>${esc(o)}</span></button>`).join("")}</div>`;
     $$(".opt", body).forEach(b => b.onclick = () => pickOpt(b.dataset.v));
     body.className = "qbody";
@@ -317,7 +319,7 @@ addEventListener("keydown", e => {
   const h = curRoute();
   if (h === "quiz" && S) {
     const map = {"1":"a","2":"b","3":"c",a:"a",b:"b",c:"c"}; const v = map[e.key.toLowerCase()];
-    const q = steps(S)[S.idx]; const max = LQ.includes(q) ? 3 : 2;
+    const q = steps(S)[S.idx]; const max = LQ.includes(q) ? q.o.length : 2;
     if (v && "abc".indexOf(v) < max) pickOpt(v);
   } else if (h === "issue-check" && R) {
     const k = "12345".indexOf(e.key); if (k >= 0) pickIssue(k - 2);
@@ -344,7 +346,7 @@ function whyList(c, t) {
     const theirs = x.q.tag["abc".indexOf(l.lead[x.i])];
     out.push(l.lead[x.i] === x.v ? `Like ${esc(l.name)}, you chose: “${esc(x.q.o["abc".indexOf(x.v)].replace(/\.$/, ""))}”.` : `You differ: you chose “${esc(x.q.o["abc".indexOf(x.v)].replace(/\.$/, ""))}”, while ${esc(l.name)} is remembered for ${esc(theirs)}.`);
   });
-  if (!c.lAns.length) out.push("You skipped all three leadership questions, so the match among leaders of your type is less certain.");
+  if (!c.lAns.length) out.push("You skipped all the leadership questions, so the match among leaders of your type is less certain.");
   return out;
 }
 function vResults() {
@@ -684,10 +686,10 @@ function vWorkshop() {
 function vAbout() {
   view.innerHTML = `<div class="wrap"><div><div class="ph"><h1>About &amp; methodology</h1><p>Political MBTI is a non-commercial civic-education project. It uses a familiar personality framework as a door into political history, then asks students to look at evidence.</p></div>
   <div class="card"><h2>How scoring works</h2>
-    <p><b>Your type.</b> 12 scenario questions, 3 for each dimension (E/I, S/N, T/F, J/P). Each answer leans one way; the side with more answers gives your letter. A tie (only possible after skips) defaults to the first letter and is flagged.</p>
-    <p><b>Your match.</b> Every leader has a type and a leadership profile (development priorities, what makes government effective, and crisis response). For each leader we count how many of your answers align: a personality answer aligns if it points to a letter in the leader’s type; a leadership answer aligns if it matches the leader’s profile.</p>
-    <p class="note"><b>Score = matching answers ÷ answers you gave.</b> Example: 10 of 12 personality answers + 3 of 3 leadership answers = 13 ÷ 15 = 87%.</p>
-    <p><b>“I know my MBTI”.</b> Your 4 letters count as 4 answers, plus the 3 leadership answers (7 in total).</p>
+    <p><b>Your type.</b> 12 personality questions, 3 for each dimension (E/I, S/N, T/F, J/P). Each answer leans one way; the side with more answers gives your letter. A tie (only possible after skips) defaults to the first letter and is flagged.</p>
+    <p><b>Your match.</b> Every leader has a type and a leadership profile across 10 themes (decision-making, pace of change, power, opponents, communication, crisis, priorities, international relations, rules and the leader’s role). For each leader we count how many of your answers align: a personality answer aligns if it points to a letter in the leader’s type; a leadership answer aligns if it matches the leader’s profile.</p>
+    <p class="note"><b>Score = matching answers ÷ answers you gave.</b> Example: 10 of 12 personality answers + 8 of 10 leadership answers = 18 ÷ 22 = 82%.</p>
+    <p><b>“I know my MBTI”.</b> Your 4 letters count as 4 answers, plus the 10 leadership answers (14 in total).</p>
     <p style="margin:0"><b>Skips</b> are left out of the calculation, and your result shows a lower-coverage note.</p></div>
   <div class="card sec"><h2>How the leaders were chosen</h2><ul class="blist"><li>3 leaders for each of the 16 types (48 in total) who held a head-of-state or head-of-government role.</li><li>Historical figures only (none currently in office), across Africa, the Americas, Asia, Europe and Oceania, from the 1780s to the 2000s.</li><li>Each type is an illustrative style profile assigned by the project team from biographies and the public record. No leader took an MBTI test.</li><li>Every profile lists criticisms alongside achievements, cites sources and shows a “last reviewed” date.</li></ul></div>
   <div class="card sec"><h2>Limitations</h2><ul class="blist"><li>MBTI is popular but contested by psychologists; it is used here as a conversation tool, not a scientific measure.</li><li>Assigning types to historical figures is interpretation, and reasonable people will disagree.</li><li>Issue positions are simplified, and leaders acted in very different times and contexts.</li><li>15 questions cannot capture a whole personality.</li></ul></div>
